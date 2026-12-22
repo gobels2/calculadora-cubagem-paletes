@@ -156,21 +156,27 @@ test('a row with more cells than the header is an error: an unquoted decimal com
   assert.throws(() => Cubagem.findColumns(Cubagem.parseCsv('SKU;Quantidade;Status\nA;1;Enviado;x\n')), /Linha 2.*com ponto e vírgula/s);
 });
 
-test('empty extra cells and long blank rows are harmless, as Excel writes them', () => {
-  const sizes = Cubagem.parseSizeTable(Cubagem.parseCsv('SKU;Comprimento;Largura;Altura\nA;62;58;34,5;\n;;;;;;\nB;1;2;3;;\n'));
+test('semicolon file: empty extra cells are harmless, as Excel writes them', () => {
+  const sizes = Cubagem.parseSizeTable(Cubagem.parseCsv('SKU;Comprimento;Largura;Altura\nA;62;58;34,5;\nB;1;2;3;;\n'));
   assert.deepEqual([...sizes.keys()], ['A', 'B']);
   assert.equal(sizes.get('A').a, 34.5);
-  const orders = Cubagem.parseCsv('SKU;Quantidade;Status\nA;2;Enviado;\n;;;;;\nB;1;Enviado;;\n');
+  const orders = Cubagem.parseCsv('SKU;Quantidade;Status\nA;2;Enviado;\nB;1;Enviado;;\n');
   assert.deepEqual(cubageOf(orders).perSku.map((x) => [x.sku, x.units]), [['A', 2], ['B', 1]]);
 });
 
-test('suspectSizeLines: a comma left at the end can be an unquoted decimal comma, so it is flagged', () => {
-  const lines = (text) => Cubagem.suspectSizeLines(Cubagem.parseCsv(text));
-  assert.deepEqual(lines('SKU,Comprimento,Largura,Altura,Unidades por palete\nB,1,2,3,4\nA,62,58,34,5,\n,,,,,,\n'), [3]);
-  assert.deepEqual(lines('SKU;Comprimento;Largura;Altura\nA;62;58;34,5;\n'), []);
+test('comma file: an empty extra cell stops too, because it is probably an unquoted decimal comma', () => {
+  const cause = /Linha 2.*34,5.*aspas.*\.xlsx.*ponto e vírgula/s;
+  assert.throws(() => Cubagem.parseSizeTable(Cubagem.parseCsv('SKU,Comprimento,Largura,Altura,Unidades por palete\nA,62,58,34,5,\n')), cause);
+  assert.throws(() => Cubagem.findColumns(Cubagem.parseCsv('SKU,Quantidade,Status\nA,1,Enviado,\n')), cause);
 });
 
-// ---------------------------------------------------------------- size table
+test('a blank row longer than the header is skipped, with both separators', () => {
+  for (const separator of [';', ',']) {
+    const read = (text) => Cubagem.parseCsv(text.replaceAll('|', separator));
+    assert.deepEqual([...Cubagem.parseSizeTable(read('SKU|Comprimento|Largura|Altura\n||||||\nA|1|2|3\n')).keys()], ['A']);
+    assert.equal(cubageOf(read('SKU|Quantidade|Status\nA|2|Enviado\n|||||\n')).perSku[0].units, 2);
+  }
+});// ---------------------------------------------------------------- size table
 
 test('parseSizeTable: cm with a decimal comma, units per pallet can be absent', () => {
   const sizes = Cubagem.parseSizeTable([

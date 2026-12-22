@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- Com esta regra, o navegador só roda os scripts locais e o script desta página, e bloqueia script, imagem e envio para fora.
      Quem mudar o script do fim da página precisa trocar o sha256. O teste "policy" confere e mostra o valor novo. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: 'sha256-4VVXrKgsYXLW85yRDl0A3oGpwwOQ1B1f4b4lGTksp00='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: 'sha256-gzJCupVAtRGn+S52lh0Svk/zmo8Gf4+rRoTmfJpJkgw='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <title>Calculadora de cubagem e paletes</title>
 <link rel="icon" href="data:,">
 <style>
@@ -246,7 +246,7 @@ MAL-A01;Mala de Bordo;57;38;25;28
     const { statuses } = Cubagem.cubage(rows, columns, new Map()); // para aqui se não há pedido
     return { name, rows, columns, statuses };
   }
-  const openSizes = (name, rows) => ({ name, table: Cubagem.parseSizeTable(rows), suspectLines: Cubagem.suspectSizeLines(rows) });
+  const openSizes = (name, rows) => ({ name, table: Cubagem.parseSizeTable(rows) });
 
   async function load(kind, files) {
     if (state.demo) Object.assign(state, { orders: null, sizes: null, demo: false }); // não mistura exemplo com dado real
@@ -280,7 +280,6 @@ MAL-A01;Mala de Bordo;57;38;25;28
       result.badQuantityLines.length ? `Quantidade vazia, zero ou com texto, fora da conta. Linhas: ${lineList(result.badQuantityLines)}` : '',
       result.noSkuLines.length ? `Pedido sem SKU, fora da conta. Linhas: ${lineList(result.noSkuLines)}` : '',
       result.tinySizes.length ? `Medida menor que 1 cm. Confira se a tabela está em centímetros: ${result.tinySizes.join(', ')}` : '',
-      state.sizes.suspectLines.length ? `Vírgula sobrando no fim da linha, na tabela de medidas. Um número como 34,5 sem aspas é lido errado. Confira as medidas. Linhas: ${lineList(state.sizes.suspectLines)}` : '',
       result.blankStatusLines.length ? `Pedido sem status, dentro da conta. Confira se não foi cancelado. Linhas: ${lineList(result.blankStatusLines)}` : '',
     ].filter(Boolean);
     if (!items.length) return null;

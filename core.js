@@ -190,15 +190,21 @@
     return { headerRow, columns: Object.fromEntries(layout.fields.map(({ key }) => [key, places[key][0] ?? -1])) };
   }
 
-  /** Célula a mais com valor empurra os outros para a coluna errada. Célula a mais vazia não muda nada: o Excel as escreve. */
+  /**
+   * Célula a mais empurra os valores para a coluna errada. Linha em branco não conta.
+   * Com ponto e vírgula, a célula a mais vazia não muda nada: o Excel as escreve.
+   * Com vírgula, ela também para a página: "34,5," deve ser 34,5 sem aspas e uma célula vazia.
+   */
   function rejectLongRows(rows, headerRow) {
     const width = rows[headerRow].length;
-    const index = rows.findIndex((row, i) => i > headerRow && !isBlankRow(row.slice(width)));
+    const separator = separators.get(rows);
+    const isTooLong = (row) => row.length > width && !isBlankRow(separator === ',' ? row : row.slice(width));
+    const index = rows.findIndex((row, i) => i > headerRow && isTooLong(row));
     if (index < 0) return;
     const advice = {
-      ',': 'O arquivo separa as colunas com vírgula, e um número como 34,5 precisa de aspas. Salve como .xlsx ou como CSV com ponto e vírgula.',
+      ',': 'O arquivo separa as colunas com vírgula, e deve ter um número como 34,5 sem aspas. Salve como .xlsx ou como CSV com ponto e vírgula.',
       ';': 'O arquivo separa as colunas com ponto e vírgula, e um texto que tem ponto e vírgula precisa de aspas. Salve como .xlsx.',
-    }[separators.get(rows)] ?? '';
+    }[separator] ?? '';
     throw new Error(`Linha ${index + 1}: tem mais células (${rows[index].length}) do que o cabeçalho (${width}). ${advice}`.trim());
   }
 
@@ -243,17 +249,6 @@
     });
     if (sizes.size === 0) throw new Error('A tabela de medidas tem cabeçalho e nenhum produto.');
     return sizes;
-  }
-
-  /**
-   * Linhas da tabela que terminam com vírgula sobrando, em um CSV com vírgulas. A sobra pode ser só do Excel,
-   * ou pode ser "34,5" sem aspas em um produto sem unidades por palete. O arquivo não diz qual, então a página avisa.
-   */
-  function suspectSizeLines(rows) {
-    if (separators.get(rows) !== ',') return [];
-    const { headerRow } = findHeader(rows, [SIZE_LAYOUT]);
-    const width = rows[headerRow].length;
-    return rows.flatMap((row, i) => (i > headerRow && row.length > width && !isBlankRow(row) ? [i + 1] : []));
   }
 
   // ---------------------------------------------------------------- contas
@@ -357,7 +352,7 @@
     return `\uFEFF${rows.map((row) => `${row.map(cell).join(';')}\r\n`).join('')}`;
   }
 
-  const Cubagem = { fileKind, decodeText, parseCsv, parseNumber, findColumns, parseSizeTable, suspectSizeLines, unitVolume, cubage, describeStatuses, pallets, toCsv };
+  const Cubagem = { fileKind, decodeText, parseCsv, parseNumber, findColumns, parseSizeTable, unitVolume, cubage, describeStatuses, pallets, toCsv };
   if (typeof module !== 'undefined') module.exports = Cubagem;
   else globalThis.Cubagem = Cubagem;
 }

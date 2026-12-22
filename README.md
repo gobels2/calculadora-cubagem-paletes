@@ -50,7 +50,7 @@ A página abre no navegador com dois quadros para soltar arquivos. Se aparecer u
 | Comprimento, Largura, Altura | A caixa de uma unidade, em centímetros |
 | Unidades por palete | Quantas unidades cabem em um palete. Pode ficar vazia |
 
-Mantenha os nomes das colunas. Se você salvar com vírgula entre as colunas, um número como 34,5 precisa de aspas. Em `.xlsx` ou em CSV com ponto e vírgula, não precisa. Uma linha com um valor além da última coluna do cabeçalho para a página. Células a mais vazias e linhas em branco não atrapalham. Em um CSV com vírgulas, a vírgula que sobra no fim da linha gera um aviso. Uma medida menor que 1 cm gera um aviso, porque a tabela pode estar em metros.
+Mantenha os nomes das colunas. Se você salvar com vírgula entre as colunas, um número como 34,5 precisa de aspas. Em `.xlsx` ou em CSV com ponto e vírgula, não precisa. Uma linha com um valor além da última coluna do cabeçalho para a página. Em um CSV com vírgulas, a vírgula que sobra no fim da linha também para a página. Em um CSV com ponto e vírgula, células a mais vazias não atrapalham. Linhas em branco são puladas. Uma medida menor que 1 cm gera um aviso, porque a tabela pode estar em metros.
 
 **Por fim, use os seus pedidos.**
 

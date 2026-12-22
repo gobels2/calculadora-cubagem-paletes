@@ -50,7 +50,7 @@ The page opens in the browser with two boxes for files. If a message says that f
 | Comprimento, Largura, Altura | Length, width and height of the box of one unit, in centimetres |
 | Unidades por palete | How many units fit on one pallet. It can stay empty |
 
-Keep the column names. If you save with a comma between the columns, a number such as 34,5 needs quotes. In `.xlsx` or in a CSV with semicolons, it does not. A row with a value beyond the last header column stops the page. Empty extra cells and blank rows do no harm. In a CSV with commas, a comma left at the end of a row gives a warning. A size under 1 cm gives a warning, because the table may be in metres.
+Keep the column names. If you save with a comma between the columns, a number such as 34,5 needs quotes. In `.xlsx` or in a CSV with semicolons, it does not. A row with a value beyond the last header column stops the page. In a CSV with commas, a comma left at the end of a row stops the page too. In a CSV with semicolons, empty extra cells do no harm. Blank rows are skipped. A size under 1 cm gives a warning, because the table may be in metres.
 
 **Last, use your own orders.**
 
