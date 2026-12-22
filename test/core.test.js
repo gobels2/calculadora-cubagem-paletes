@@ -151,10 +151,23 @@ test('findColumns: a true column that appears twice is an error, not a guess', (
 
 test('a row with more cells than the header is an error: an unquoted decimal comma', () => {
   const sizes = 'SKU,Comprimento,Largura,Altura,Unidades por palete\nB,10,20,30,4\nA,62,58,34,5,14\n';
-  assert.throws(() => Cubagem.parseSizeTable(Cubagem.parseCsv(sizes)), /Linha 3.*mais células.*vírgula/s);
-  const noPallet = 'SKU,Comprimento,Largura,Altura,Unidades por palete\nA,62,58,34,5,\n';
-  assert.throws(() => Cubagem.parseSizeTable(Cubagem.parseCsv(noPallet)), /Linha 2/);
+  assert.throws(() => Cubagem.parseSizeTable(Cubagem.parseCsv(sizes)), /Linha 3.*mais células.*com vírgula.*34,5/s);
   assert.throws(() => Cubagem.findColumns([['Preço', ...HEADER], ['12', '50', 'A', '1', 'Enviado']]), /Linha 2.*mais células/s);
+  assert.throws(() => Cubagem.findColumns(Cubagem.parseCsv('SKU;Quantidade;Status\nA;1;Enviado;x\n')), /Linha 2.*com ponto e vírgula/s);
+});
+
+test('empty extra cells and long blank rows are harmless, as Excel writes them', () => {
+  const sizes = Cubagem.parseSizeTable(Cubagem.parseCsv('SKU;Comprimento;Largura;Altura\nA;62;58;34,5;\n;;;;;;\nB;1;2;3;;\n'));
+  assert.deepEqual([...sizes.keys()], ['A', 'B']);
+  assert.equal(sizes.get('A').a, 34.5);
+  const orders = Cubagem.parseCsv('SKU;Quantidade;Status\nA;2;Enviado;\n;;;;;\nB;1;Enviado;;\n');
+  assert.deepEqual(cubageOf(orders).perSku.map((x) => [x.sku, x.units]), [['A', 2], ['B', 1]]);
+});
+
+test('suspectSizeLines: a comma left at the end can be an unquoted decimal comma, so it is flagged', () => {
+  const lines = (text) => Cubagem.suspectSizeLines(Cubagem.parseCsv(text));
+  assert.deepEqual(lines('SKU,Comprimento,Largura,Altura,Unidades por palete\nB,1,2,3,4\nA,62,58,34,5,\n,,,,,,\n'), [3]);
+  assert.deepEqual(lines('SKU;Comprimento;Largura;Altura\nA;62;58;34,5;\n'), []);
 });
 
 // ---------------------------------------------------------------- size table
@@ -230,6 +243,24 @@ test('cubage: a size under 1 cm is flagged, because the table is probably in met
   const r = cubageOf([HEADER, ['A', '1', 'Enviado'], ['B', '1', 'Enviado']], sizes);
   assert.deepEqual(r.tinySizes, ['A']);
   assert.deepEqual(r.missing, []);
+});
+
+test('cubage: counts the lines of each status, and marks the cancelled ones', () => {
+  const r = cubageOf([HEADER, ['A', '1', 'Entregue'], ['A', '9', 'Cancelado'], ['A', '1', ' Entregue '], ['A', 'x', 'A caminho'],
+    ['A', '1', ''], ['', '', ''], ['A', '1', 'Entregue']]);
+  assert.deepEqual(r.statuses, [
+    { status: 'Entregue', lines: 3, cancelled: false },
+    { status: 'Cancelado', lines: 1, cancelled: true },
+    { status: 'A caminho', lines: 1, cancelled: false },
+    { status: '', lines: 1, cancelled: false },
+  ]);
+  assert.equal(Cubagem.describeStatuses(r.statuses), 'Entregue (3), Cancelado (1, fora da conta), A caminho (1), sem status (1)');
+});
+
+test('describeStatuses: 8 values at most, then the number of the others', () => {
+  const many = (n) => Array.from({ length: n }, (_, i) => ({ status: `S${i + 1}`, lines: 1, cancelled: false }));
+  assert.match(Cubagem.describeStatuses(many(8)), /S8 \(1\)$/);
+  assert.match(Cubagem.describeStatuses(many(11)), /S8 \(1\) e mais 3$/);
 });
 
 // ---------------------------------------------------------------- pallets

@@ -6,6 +6,7 @@
   const MAX_CM = 1000; // acima de 10 metros, a medida deve estar em outra unidade
   const MIN_CM = 1; // abaixo de 1 cm, a tabela deve estar em metros
   const CANCELLED = /cancel/i;
+  const MAX_STATUSES = 8;
 
   // ---------------------------------------------------------------- texto
 
@@ -53,6 +54,8 @@
     return ';';
   }
 
+  const separators = new WeakMap(); // linhas de um CSV -> separador que ele usa
+
   function parseCsv(input) {
     const text = input.replace(/^\uFEFF/, '');
     const separator = findSeparator(text);
@@ -92,6 +95,7 @@
       rows.push(row);
       row = [];
     }
+    separators.set(rows, separator);
     return rows;
   }
 
@@ -186,13 +190,16 @@
     return { headerRow, columns: Object.fromEntries(layout.fields.map(({ key }) => [key, places[key][0] ?? -1])) };
   }
 
-  /** Célula a mais empurra os valores para a coluna errada. Acontece com "34,5" sem aspas em um CSV com vírgulas. */
+  /** Célula a mais com valor empurra os outros para a coluna errada. Célula a mais vazia não muda nada: o Excel as escreve. */
   function rejectLongRows(rows, headerRow) {
     const width = rows[headerRow].length;
-    const index = rows.findIndex((row, i) => i > headerRow && row.length > width);
+    const index = rows.findIndex((row, i) => i > headerRow && !isBlankRow(row.slice(width)));
     if (index < 0) return;
-    throw new Error(`Linha ${index + 1}: tem mais células (${rows[index].length}) do que o cabeçalho (${width}). `
-      + 'Se o arquivo separa as colunas com vírgula, um número como 34,5 precisa de aspas. Salve como .xlsx ou como CSV com ponto e vírgula.');
+    const advice = {
+      ',': 'O arquivo separa as colunas com vírgula, e um número como 34,5 precisa de aspas. Salve como .xlsx ou como CSV com ponto e vírgula.',
+      ';': 'O arquivo separa as colunas com ponto e vírgula, e um texto que tem ponto e vírgula precisa de aspas. Salve como .xlsx.',
+    }[separators.get(rows)] ?? '';
+    throw new Error(`Linha ${index + 1}: tem mais células (${rows[index].length}) do que o cabeçalho (${width}). ${advice}`.trim());
   }
 
   /** Colunas do arquivo de pedidos. `parentSku` é o SKU principal da Shopee, ou -1. */
@@ -238,6 +245,17 @@
     return sizes;
   }
 
+  /**
+   * Linhas da tabela que terminam com vírgula sobrando, em um CSV com vírgulas. A sobra pode ser só do Excel,
+   * ou pode ser "34,5" sem aspas em um produto sem unidades por palete. O arquivo não diz qual, então a página avisa.
+   */
+  function suspectSizeLines(rows) {
+    if (separators.get(rows) !== ',') return [];
+    const { headerRow } = findHeader(rows, [SIZE_LAYOUT]);
+    const width = rows[headerRow].length;
+    return rows.flatMap((row, i) => (i > headerRow && row.length > width && !isBlankRow(row) ? [i + 1] : []));
+  }
+
   // ---------------------------------------------------------------- contas
 
   /** Volume de uma unidade em m³, ou null quando falta alguma medida. */
@@ -252,12 +270,14 @@
    * `m3` é null no SKU sem medida. As listas `...Lines` têm o número da linha no arquivo:
    * `badQuantityLines` e `noSkuLines` ficam fora da conta, `blankStatusLines` entra nela.
    * `tinySizes` tem os SKUs com medida menor que 1 cm, que entram na conta.
+   * `statuses` conta as linhas de cada status, do mais comum para o menos comum.
    */
   function cubage(rows, columns, sizes) {
     const units = new Map();
     const badQuantityLines = [];
     const noSkuLines = [];
     const blankStatusLines = [];
+    const statuses = new Map();
     let skippedCancelled = 0;
 
     rows.slice(columns.headerRow + 1).forEach((row, i) => {
@@ -265,7 +285,10 @@
       const cell = (key) => (columns[key] >= 0 ? clean(row[columns[key]]) : '');
       const sku = normalizeSku(cell('sku') || cell('parentSku'));
       if (!sku && !cell('qty')) return; // linha vazia ou título de pacote
-      if (CANCELLED.test(cell('status'))) {
+      const status = cell('status');
+      const cancelled = CANCELLED.test(status);
+      statuses.set(status, { status, lines: (statuses.get(status)?.lines ?? 0) + 1, cancelled });
+      if (cancelled) {
         skippedCancelled += 1;
         return;
       }
@@ -278,7 +301,7 @@
         badQuantityLines.push(line);
         return;
       }
-      if (!cell('status')) blankStatusLines.push(line);
+      if (!status) blankStatusLines.push(line);
       units.set(sku, (units.get(sku) ?? 0) + quantity);
     });
 
@@ -299,7 +322,15 @@
       badQuantityLines,
       noSkuLines,
       blankStatusLines,
+      statuses: [...statuses.values()].sort((a, b) => b.lines - a.lines),
     };
+  }
+
+  /** Texto curto para conferir se a coluna de status é a certa. */
+  function describeStatuses(statuses) {
+    const text = statuses.slice(0, MAX_STATUSES)
+      .map(({ status, lines, cancelled }) => `${status || 'sem status'} (${lines.toLocaleString('pt-BR')}${cancelled ? ', fora da conta' : ''})`).join(', ');
+    return statuses.length > MAX_STATUSES ? `${text} e mais ${statuses.length - MAX_STATUSES}` : text;
   }
 
   /** Paletes de um SKU = unidades ÷ unidades por palete. O total soma as frações. */
@@ -326,7 +357,7 @@
     return `\uFEFF${rows.map((row) => `${row.map(cell).join(';')}\r\n`).join('')}`;
   }
 
-  const Cubagem = { fileKind, decodeText, parseCsv, parseNumber, findColumns, parseSizeTable, unitVolume, cubage, pallets, toCsv };
+  const Cubagem = { fileKind, decodeText, parseCsv, parseNumber, findColumns, parseSizeTable, suspectSizeLines, unitVolume, cubage, describeStatuses, pallets, toCsv };
   if (typeof module !== 'undefined') module.exports = Cubagem;
   else globalThis.Cubagem = Cubagem;
 }

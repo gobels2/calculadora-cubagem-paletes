@@ -50,15 +50,16 @@ A página abre no navegador com dois quadros para soltar arquivos. Se aparecer u
 | Comprimento, Largura, Altura | A caixa de uma unidade, em centímetros |
 | Unidades por palete | Quantas unidades cabem em um palete. Pode ficar vazia |
 
-Mantenha os nomes das colunas. Se você salvar com vírgula entre as colunas, um número como 34,5 precisa de aspas. Em `.xlsx` ou em CSV com ponto e vírgula, não precisa. Uma linha com células a mais para a página. Uma medida menor que 1 cm gera um aviso, porque a tabela pode estar em metros.
+Mantenha os nomes das colunas. Se você salvar com vírgula entre as colunas, um número como 34,5 precisa de aspas. Em `.xlsx` ou em CSV com ponto e vírgula, não precisa. Uma linha com um valor além da última coluna do cabeçalho para a página. Células a mais vazias e linhas em branco não atrapalham. Em um CSV com vírgulas, a vírgula que sobra no fim da linha gera um aviso. Uma medida menor que 1 cm gera um aviso, porque a tabela pode estar em metros.
 
 **Por fim, use os seus pedidos.**
 
 1. Solte a planilha de pedidos no quadro 1.
 2. Solte a tabela de medidas no quadro 2.
-3. Confira a lista vermelha, se ela aparecer.
-4. Troque entre as abas **Cubagem** e **Paletes**.
-5. Clique em **Baixar resultado em CSV**. O arquivo se chama `cubagem.csv` ou `paletes.csv` e vai para a sua pasta de downloads.
+3. Confira a linha **Status lidos** no quadro 1. Se ela mostra outra coisa, como estados do Brasil, a planilha tem a coluna errada.
+4. Confira a lista vermelha, se ela aparecer.
+5. Troque entre as abas **Cubagem** e **Paletes**.
+6. Clique em **Baixar resultado em CSV**. O arquivo se chama `cubagem.csv` ou `paletes.csv` e vai para a sua pasta de downloads.
 
 ![Aba Paletes com os dados de exemplo](assets/tela-paletes.png)
 

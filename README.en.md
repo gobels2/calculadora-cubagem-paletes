@@ -50,15 +50,16 @@ The page opens in the browser with two boxes for files. If a message says that f
 | Comprimento, Largura, Altura | Length, width and height of the box of one unit, in centimetres |
 | Unidades por palete | How many units fit on one pallet. It can stay empty |
 
-Keep the column names. If you save with a comma between the columns, a number such as 34,5 needs quotes. In `.xlsx` or in a CSV with semicolons, it does not. A row with extra cells stops the page. A size under 1 cm gives a warning, because the table may be in metres.
+Keep the column names. If you save with a comma between the columns, a number such as 34,5 needs quotes. In `.xlsx` or in a CSV with semicolons, it does not. A row with a value beyond the last header column stops the page. Empty extra cells and blank rows do no harm. In a CSV with commas, a comma left at the end of a row gives a warning. A size under 1 cm gives a warning, because the table may be in metres.
 
 **Last, use your own orders.**
 
 1. Drop the order export on box 1.
 2. Drop the size table on box 2.
-3. Check the red list, if it shows.
-4. Change between the tabs **Cubagem** (volume) and **Paletes** (pallets).
-5. Click **Baixar resultado em CSV**. The file is `cubagem.csv` or `paletes.csv`, in your downloads folder.
+3. Check the line **Status lidos** (statuses read) in box 1. If it shows something else, such as Brazilian states, the file has the wrong column.
+4. Check the red list, if it shows.
+5. Change between the tabs **Cubagem** (volume) and **Paletes** (pallets).
+6. Click **Baixar resultado em CSV**. The file is `cubagem.csv` or `paletes.csv`, in your downloads folder.
 
 ![The Paletes tab with the sample data](assets/tela-paletes.png)
 
