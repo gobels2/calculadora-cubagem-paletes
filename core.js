@@ -4,6 +4,7 @@
 {
   const HEADER_SEARCH_ROWS = 30; // o Mercado Livre põe títulos acima do cabeçalho
   const MAX_CM = 1000; // acima de 10 metros, a medida deve estar em outra unidade
+  const MIN_CM = 1; // abaixo de 1 cm, a tabela deve estar em metros
   const CANCELLED = /cancel/i;
 
   // ---------------------------------------------------------------- texto
@@ -34,8 +35,16 @@
     return text.includes('\uFFFD') ? new TextDecoder('windows-1252').decode(bytes) : text;
   }
 
+  /** O separador é o que mostra mais cabeçalhos conhecidos em uma linha. Sem nenhum, vale a primeira linha com separador. */
   function findSeparator(text) {
-    for (const line of text.split(/\r\n|\n|\r/, HEADER_SEARCH_ROWS)) {
+    const lines = text.split(/\r\n|\n|\r/, HEADER_SEARCH_ROWS);
+    const knownHeaders = (line, separator) => new Set(line.split(separator)
+      .map((cell) => simplify(cell.trim().replace(/^"|"$/g, ''))).filter((name) => KNOWN_HEADERS.has(name))).size;
+    const score = (separator) => Math.max(...lines.map((line) => knownHeaders(line, separator)));
+    const lead = score(';') - score(',');
+    if (lead !== 0) return lead > 0 ? ';' : ',';
+
+    for (const line of lines) {
       const outsideQuotes = line.replace(/"[^"]*"/g, '');
       const semicolons = outsideQuotes.split(';').length;
       const commas = outsideQuotes.split(',').length;
@@ -96,84 +105,111 @@
 
   // ---------------------------------------------------------------- colunas
 
-  // `names` vale na ordem escrita. `like` só entra quando nenhum nome exato aparece.
-  const ORDER_FIELDS = {
-    sku: {
-      label: 'SKU',
-      names: ['numero de referencia sku', 'sku', 'sku do vendedor', 'seller sku', 'sku da variacao', 'sku do produto', 'codigo sku', 'sku (vendedor)'],
-      like: (h) => h.includes('sku') && !h.includes('principal'),
-    },
-    qty: {
-      label: 'Quantidade',
-      names: ['quantidade', 'unidades', 'qtd', 'qtd.', 'qtde', 'quantity', 'qty', 'quantidade vendida'],
-      like: (h) => /^(quantidade|unidades|qtd)/.test(h) && !/devolv|pall?et/.test(h),
-    },
-    status: {
-      label: 'Status',
-      names: ['status do pedido', 'status', 'estado', 'order status'],
-      like: (h) => h.includes('status'),
-    },
-  };
-  const isParentSku = (h) => h.includes('sku') && h.includes('principal');
+  // Cada coluna vale só pelo nome exato. Maiúsculas, acentos e espaços em volta não contam.
+  // Um nome parecido nunca substitui o certo: "Status da Devolução" não é o status do pedido.
+  const field = (key, label, headers, optional = false) => ({ key, label, headers, optional });
 
-  const SIZE_FIELDS = {
-    sku: ORDER_FIELDS.sku,
-    c: { label: 'Comprimento', names: ['comprimento'], like: (h) => h.startsWith('comprimento') },
-    l: { label: 'Largura', names: ['largura'], like: (h) => h.startsWith('largura') },
-    a: { label: 'Altura', names: ['altura'], like: (h) => h.startsWith('altura') },
-    porPalete: { label: 'Unidades por palete', names: ['unidades por palete'], like: (h) => /(por|\/) ?pall?ete?s?\b/.test(h), optional: true },
+  const ORDER_LAYOUTS = [
+    {
+      note: '',
+      fields: [field('sku', 'SKU', ['SKU']), field('qty', 'Quantidade', ['Quantidade']), field('status', 'Status', ['Status'])],
+    },
+    {
+      note: 'Esta parece a planilha do Mercado Livre. ',
+      fields: [field('sku', 'SKU', ['SKU']), field('qty', 'Quantidade', ['Unidades']), field('status', 'Status', ['Estado'])],
+      // Os dados da venda vêm antes do SKU. Depois dele, "Estado" é o do comprador e "Unidades" é a do envio.
+      onlyBeforeSku: true,
+    },
+    {
+      note: 'Esta parece a planilha da Shopee. ',
+      fields: [
+        field('sku', 'SKU', ['Número de referência SKU']),
+        field('qty', 'Quantidade', ['Quantidade']),
+        field('status', 'Status', ['Status do pedido']),
+        field('parentSku', 'SKU principal', ['Nº de referência do SKU principal', 'N° de referência do SKU principal'], true),
+      ],
+    },
+  ];
+
+  const SIZE_LAYOUT = {
+    note: 'As medidas devem estar em centímetros. ',
+    fields: [
+      field('sku', 'SKU', ['SKU']),
+      field('c', 'Comprimento', ['Comprimento', 'Comprimento (cm)']),
+      field('l', 'Largura', ['Largura', 'Largura (cm)']),
+      field('a', 'Altura', ['Altura', 'Altura (cm)']),
+      field('porPalete', 'Unidades por palete', ['Unidades por palete', 'Unidades por pallet'], true),
+    ],
   };
 
-  function locate(headers, field) {
-    for (const name of field.names) {
-      const i = headers.indexOf(name);
-      if (i >= 0) return i;
+  /** Posições de cada coluna em uma linha: { sku: [5], qty: [4], ... }. */
+  function locate(headers, { fields, onlyBeforeSku }) {
+    const places = {};
+    for (const { key, headers: accepted } of fields) {
+      const names = accepted.map(simplify);
+      places[key] = headers.flatMap((header, i) => (names.includes(header) ? [i] : []));
     }
-    return headers.findIndex(field.like);
+    if (onlyBeforeSku && places.sku.length) {
+      for (const key of ['qty', 'status']) places[key] = places[key].filter((i) => i < places.sku[0]);
+    }
+    return places;
   }
 
-  /** Acha a linha que tem mais colunas conhecidas. Para se faltar uma obrigatória. */
-  function findHeader(rows, fields) {
+  /** Acha a linha e o modelo com mais colunas conhecidas. Para se faltar ou se repetir uma coluna. */
+  function findHeader(rows, layouts) {
     if (rows.every(isBlankRow)) throw new Error('A planilha está vazia.');
-    const keys = Object.keys(fields);
     let best = null;
     rows.slice(0, HEADER_SEARCH_ROWS).forEach((row, headerRow) => {
       const headers = Array.from(row, simplify);
-      const columns = Object.fromEntries(keys.map((key) => [key, locate(headers, fields[key])]));
-      const found = keys.filter((key) => columns[key] >= 0).length;
       const filled = headers.filter(Boolean).length;
-      if (!best || found > best.found || (found === 0 && best.found === 0 && filled > best.filled)) {
-        best = { headerRow, headers, columns, found, filled };
+      for (const layout of layouts) {
+        const places = locate(headers, layout);
+        const found = Object.values(places).filter((list) => list.length).length;
+        if (!best || found > best.found || (found === 0 && best.found === 0 && filled > best.filled)) {
+          best = { headerRow, layout, places, found, filled };
+        }
       }
     });
-    const missing = keys.filter((key) => best.columns[key] < 0 && !fields[key].optional).map((key) => fields[key].label);
+
+    const { headerRow, layout, places } = best;
+    const nameOf = ({ label, headers }) => (label === headers[0] ? label : `${label} ("${headers[0]}")`);
+    const seen = `Cabeçalhos que li na linha ${headerRow + 1}: ${rows[headerRow].map(clean).filter(Boolean).join(', ')}.`;
+    const missing = layout.fields.filter(({ key, optional }) => !optional && !places[key].length).map(nameOf);
     if (missing.length) {
-      const seen = rows[best.headerRow].map(clean).filter(Boolean).join(', ');
-      throw new Error(`Não encontrei ${missing.length > 1 ? 'as colunas' : 'a coluna'} ${joinNames(missing)}. `
-        + `Cabeçalhos que li na linha ${best.headerRow + 1}: ${seen}.`);
+      throw new Error(`${layout.note}Não encontrei ${missing.length > 1 ? 'as colunas' : 'a coluna'} ${joinNames(missing)}. ${seen}`);
     }
-    return best;
+    const repeated = layout.fields.filter(({ key }) => places[key].length > 1).map(nameOf);
+    if (repeated.length) {
+      throw new Error(`${layout.note}Esta coluna aparece mais de uma vez, e não sei qual usar: ${joinNames(repeated)}. ${seen}`);
+    }
+    rejectLongRows(rows, headerRow);
+    return { headerRow, columns: Object.fromEntries(layout.fields.map(({ key }) => [key, places[key][0] ?? -1])) };
+  }
+
+  /** Célula a mais empurra os valores para a coluna errada. Acontece com "34,5" sem aspas em um CSV com vírgulas. */
+  function rejectLongRows(rows, headerRow) {
+    const width = rows[headerRow].length;
+    const index = rows.findIndex((row, i) => i > headerRow && row.length > width);
+    if (index < 0) return;
+    throw new Error(`Linha ${index + 1}: tem mais células (${rows[index].length}) do que o cabeçalho (${width}). `
+      + 'Se o arquivo separa as colunas com vírgula, um número como 34,5 precisa de aspas. Salve como .xlsx ou como CSV com ponto e vírgula.');
   }
 
   /** Colunas do arquivo de pedidos. `parentSku` é o SKU principal da Shopee, ou -1. */
   function findColumns(rows) {
-    const withParent = { ...ORDER_FIELDS, sku: { ...ORDER_FIELDS.sku, like: (h) => ORDER_FIELDS.sku.like(h) || isParentSku(h) } };
-    const { headerRow, headers, columns } = findHeader(rows, withParent);
-    const variation = locate(headers, ORDER_FIELDS.sku);
-    const parent = headers.findIndex(isParentSku);
-    return { headerRow, ...columns, sku: variation >= 0 ? variation : parent, parentSku: variation >= 0 ? parent : -1 };
+    const { headerRow, columns } = findHeader(rows, ORDER_LAYOUTS);
+    return { headerRow, parentSku: -1, ...columns };
   }
+
+  // Todos os nomes de coluna que a página conhece. O CSV usa isto para descobrir o separador.
+  const KNOWN_HEADERS = new Set([...ORDER_LAYOUTS, SIZE_LAYOUT]
+    .flatMap(({ fields }) => fields.flatMap(({ headers }) => headers.map(simplify))));
 
   // ---------------------------------------------------------------- tabela de medidas
 
   function parseSizeTable(rows) {
-    const { headerRow, headers, columns } = findHeader(rows, SIZE_FIELDS);
-    for (const key of ['c', 'l', 'a']) {
-      if (/\b(mm|milimetros?|m|metros?)\b/.test(headers[columns[key]])) {
-        throw new Error(`A coluna "${clean(rows[headerRow][columns[key]])}" não está em centímetros. Converta as medidas para centímetros.`);
-      }
-    }
-
+    const { headerRow, columns } = findHeader(rows, [SIZE_LAYOUT]);
+    const labels = Object.fromEntries(SIZE_LAYOUT.fields.map(({ key, label }) => [key, label]));
     const sizes = new Map();
     rows.slice(headerRow + 1).forEach((row, i) => {
       if (isBlankRow(row)) return;
@@ -185,7 +221,7 @@
         const text = columns[key] < 0 ? '' : clean(row[columns[key]]);
         if (text === '') return null;
         const number = parseNumber(text);
-        const problem = `${line} (${sku}): o valor de ${SIZE_FIELDS[key].label} é "${text}".`;
+        const problem = `${line} (${sku}): o valor de ${labels[key]} é "${text}".`;
         if (!(number > 0)) throw new Error(`${problem} Use só um número maior que zero.`);
         if (key !== 'porPalete' && number > MAX_CM) throw new Error(`${problem} A medida deve estar em centímetros.`);
         return number;
@@ -209,10 +245,13 @@
     return size && size.c && size.l && size.a ? (size.c * size.l * size.a) / 1_000_000 : null;
   }
 
+  const hasTinySize = (size) => Boolean(size) && [size.c, size.l, size.a].some((cm) => cm !== null && cm < MIN_CM);
+
   /**
    * Soma as unidades por SKU e o volume total.
    * `m3` é null no SKU sem medida. As listas `...Lines` têm o número da linha no arquivo:
    * `badQuantityLines` e `noSkuLines` ficam fora da conta, `blankStatusLines` entra nela.
+   * `tinySizes` tem os SKUs com medida menor que 1 cm, que entram na conta.
    */
   function cubage(rows, columns, sizes) {
     const units = new Map();
@@ -255,6 +294,7 @@
       totalM3: perSku.reduce((sum, item) => sum + (item.m3 ?? 0), 0),
       perSku,
       missing: perSku.filter((item) => item.m3 === null).map((item) => item.sku),
+      tinySizes: perSku.filter(({ sku }) => hasTinySize(sizes.get(sku))).map((item) => item.sku),
       skippedCancelled,
       badQuantityLines,
       noSkuLines,

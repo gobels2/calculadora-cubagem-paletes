@@ -23,7 +23,7 @@ Antes de chamar a coleta, você precisa saber quanto espaço os pedidos ocupam. 
 
 ## O que você precisa
 
-- Um navegador atualizado: Chrome, Edge, Firefox ou Safari.
+- Um navegador atualizado. Eu testei no Chrome, no Windows. Outros navegadores atuais devem funcionar, mas não foram testados.
 - A planilha de pedidos, em `.xlsx` ou `.csv`.
 - A sua tabela de medidas, em `.xlsx` ou `.csv`. O modelo está em `exemplos/tabela-medidas.csv`.
 
@@ -31,7 +31,8 @@ Antes de chamar a coleta, você precisa saber quanto espaço os pedidos ocupam. 
 
 1. No alto desta página, clique em **Code** e depois em **Download ZIP**.
 2. Extraia o ZIP inteiro para uma pasta. No Windows: botão direito no arquivo, **Extrair Tudo**.
-3. Abra a pasta e dê dois cliques em `index.html`.
+3. Abra a pasta que apareceu. Dentro dela há outra pasta, `calculadora-cubagem-paletes-main`. Abra essa também.
+4. Dê dois cliques em `index.html`. O Windows pode esconder o final `.html`: nesse caso o arquivo aparece só como `index`, com o ícone do navegador.
 
 A página abre no navegador com dois quadros para soltar arquivos. Se aparecer um aviso de que faltam arquivos, o ZIP não foi extraído inteiro.
 
@@ -48,6 +49,8 @@ A página abre no navegador com dois quadros para soltar arquivos. Se aparecer u
 | SKU | O mesmo código que está no anúncio |
 | Comprimento, Largura, Altura | A caixa de uma unidade, em centímetros |
 | Unidades por palete | Quantas unidades cabem em um palete. Pode ficar vazia |
+
+Mantenha os nomes das colunas. Se você salvar com vírgula entre as colunas, um número como 34,5 precisa de aspas. Em `.xlsx` ou em CSV com ponto e vírgula, não precisa. Uma linha com células a mais para a página. Uma medida menor que 1 cm gera um aviso, porque a tabela pode estar em metros.
 
 **Por fim, use os seus pedidos.**
 
@@ -67,9 +70,11 @@ A página abre no navegador com dois quadros para soltar arquivos. Se aparecer u
 | Shopee, exportação de pedidos | `Número de referência SKU` | `Quantidade` | `Status do pedido` |
 | Qualquer outra | `SKU` | `Quantidade` | `Status` |
 
+Os nomes precisam ser estes. Só maiúsculas, acentos e espaços em volta não contam. Na planilha do Mercado Livre, `Estado` e `Unidades` valem só antes da coluna `SKU`, porque depois dela `Estado` é o do comprador.
+
 Na Shopee, quando o SKU da variação está vazio, a página usa o `Nº de referência do SKU principal`.
 
-O cabeçalho pode estar abaixo de linhas de título, até a linha 30. Se faltar uma das três colunas, a página para, diz qual falta e mostra os cabeçalhos que leu.
+O cabeçalho pode estar abaixo de linhas de título, até a linha 30. Se uma das três colunas faltar ou mudar de nome, a página para, diz qual falta e mostra os cabeçalhos que leu. Uma coluna parecida, como `Status da Devolução / Reembolso`, nunca entra no lugar.
 
 ## O que ela não faz
 
@@ -88,7 +93,7 @@ Paletes de um SKU: unidades ÷ unidades por palete. São 100 unidades, com 40 po
 
 Um pedido é cancelado quando o status contém `cancel`, como em "Cancelado" ou "Venda cancelada pelo comprador".
 
-A página carrega só os arquivos desta pasta e tem uma regra que manda o navegador bloquear conexões. Você pode desligar a internet e usar do mesmo jeito.
+A página carrega só os arquivos desta pasta. Ela não tem código que envia dados, e uma regra no `index.html` manda o navegador bloquear script, imagem e envio para fora. Você pode desligar a internet e usar do mesmo jeito.
 
 Para quem programa: `node --test` roda os testes. Eu testei com o Node 24. `python exemplos/gerar_exemplo.py` refaz os arquivos de exemplo.
 

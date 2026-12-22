@@ -3,6 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { createHash } = require('node:crypto');
 
 const Cubagem = require('../core.js');
 const XlsxLite = require('../xlsx-lite.js');
@@ -32,6 +33,12 @@ test('parseCsv: semicolon, quoted separator, BOM', () => {
 test('parseCsv: comma, CRLF, doubled quote, line break in a cell, inch mark', () => {
   assert.deepEqual(Cubagem.parseCsv('SKU,Nome\r\nA,"Mesa ""X""\nazul"\r\nB,Tubo 5" preto'),
     [['SKU', 'Nome'], ['A', 'Mesa "X"\nazul'], ['B', 'Tubo 5" preto']]);
+});
+
+test('parseCsv: a title with the other separator does not decide', () => {
+  const header = ['SKU', 'Quantidade', 'Status'];
+  assert.deepEqual(Cubagem.parseCsv('Vendas de 1 a 31, todas as lojas\nSKU;Quantidade;Status\nA;1;Enviado\n')[1], header);
+  assert.deepEqual(Cubagem.parseCsv('Vendas; todas; as; lojas\n"SKU","Quantidade","Status"\nA,1,Enviado\n')[1], header);
 });
 
 test('parseCsv: a quote that never closes is an error, not a short file', () => {
@@ -102,11 +109,59 @@ test('findColumns: Mercado Livre headers below a title, with "Unidades" and "Est
   assert.deepEqual(found, { headerRow: 3, sku: 5, qty: 4, status: 2, parentSku: -1 });
 });
 
+// Look-alike columns stay in every row. Only the true column is renamed.
+const EXPORTS = {
+  'Mercado Livre': {
+    header: ['N.º de venda', 'Estado', 'Descrição do status', 'Unidades', 'Total', 'SKU', 'Peso total SKU', 'Estado', 'Unidades'],
+    row: ['1', 'Venda cancelada', 'O comprador cancelou', '5', '10', 'A', '0.5', 'São Paulo', '5'],
+    columns: { SKU: 5, Quantidade: 3, Status: 1 },
+  },
+  Shopee: {
+    header: ['ID do pedido', 'Status do pedido', 'Status da Devolução / Reembolso', 'Nº de referência do SKU principal',
+      'Número de referência SKU', 'Quantidade', 'Quantidade devolvida', 'Peso total SKU', 'Estado', 'Unidades'],
+    row: ['1', 'Cancelado', '', 'A', 'A', '5', '0', '0.5', 'São Paulo', '5'],
+    columns: { SKU: 4, Quantidade: 5, Status: 1 },
+  },
+  'any other': {
+    header: ['SKU', 'Quantidade', 'Status', 'Peso total SKU', 'Quantidade devolvida', 'Status da devolução', 'Estado', 'Unidades'],
+    row: ['A', '5', 'Cancelado', '0.5', '0', '', 'São Paulo', '5'],
+    columns: { SKU: 0, Quantidade: 1, Status: 2 },
+  },
+};
+for (const [name, { header, row, columns }] of Object.entries(EXPORTS)) {
+  test(`findColumns: ${name}, the true columns are found among look-alikes`, () => {
+    const found = Cubagem.findColumns([['Um título'], header, row]);
+    assert.deepEqual([found.sku, found.qty, found.status], Object.values(columns));
+  });
+  for (const [label, index] of Object.entries(columns)) {
+    test(`findColumns: ${name}, a renamed ${label} column stops the page`, () => {
+      const renamed = header.with(index, 'Nome novo');
+      assert.throws(() => cubageOf([['Um título'], renamed, row]), (e) => {
+        assert.match(e.message, new RegExp(`Não encontrei a coluna ${label}[ .]`));
+        assert.match(e.message, /Nome novo/);
+        return true;
+      });
+    });
+  }
+}
+
+test('findColumns: a true column that appears twice is an error, not a guess', () => {
+  assert.throws(() => Cubagem.findColumns([['SKU', 'Quantidade', 'Status', 'Status']]), /mais de uma vez.*: Status\./);
+});
+
+test('a row with more cells than the header is an error: an unquoted decimal comma', () => {
+  const sizes = 'SKU,Comprimento,Largura,Altura,Unidades por palete\nB,10,20,30,4\nA,62,58,34,5,14\n';
+  assert.throws(() => Cubagem.parseSizeTable(Cubagem.parseCsv(sizes)), /Linha 3.*mais células.*vírgula/s);
+  const noPallet = 'SKU,Comprimento,Largura,Altura,Unidades por palete\nA,62,58,34,5,\n';
+  assert.throws(() => Cubagem.parseSizeTable(Cubagem.parseCsv(noPallet)), /Linha 2/);
+  assert.throws(() => Cubagem.findColumns([['Preço', ...HEADER], ['12', '50', 'A', '1', 'Enviado']]), /Linha 2.*mais células/s);
+});
+
 // ---------------------------------------------------------------- size table
 
 test('parseSizeTable: cm with a decimal comma, units per pallet can be absent', () => {
   const sizes = Cubagem.parseSizeTable([
-    ['Produto', 'sku', 'Comprimento (cm)', 'Largura (cm)', 'Altura (cm)', 'Un. por pallet'],
+    ['Produto', 'sku', 'Comprimento (cm)', 'Largura (cm)', 'Altura (cm)', 'Unidades por pallet'],
     ['Mesa', ' mesa-1 ', '120,5', '60', '8', '30'],
     ['Banco', 'BANCO-1', '40', '40', '45', ''],
     ['', '', '', '', '', ''],
@@ -170,6 +225,13 @@ test('cubage: a file with a header and no orders is an error', () => {
   assert.throws(() => cubageOf([HEADER, ['', '', '']]), /nenhum pedido/);
 });
 
+test('cubage: a size under 1 cm is flagged, because the table is probably in metres', () => {
+  const sizes = Cubagem.parseSizeTable([['SKU', 'Comprimento', 'Largura', 'Altura'], ['A', '0,62', '0,58', '0,34'], ['B', '62', '58', '1']]);
+  const r = cubageOf([HEADER, ['A', '1', 'Enviado'], ['B', '1', 'Enviado']], sizes);
+  assert.deepEqual(r.tinySizes, ['A']);
+  assert.deepEqual(r.missing, []);
+});
+
 // ---------------------------------------------------------------- pallets
 
 test('pallets: 100 units at 40 per pallet is 2.5', () => {
@@ -228,6 +290,16 @@ test('the page holds an exact copy of the sample for #demo', () => {
   }
 });
 
+test('policy: only local scripts and the inline script of this exact page can run', () => {
+  const page = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const policy = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(page)[1];
+  const inline = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  assert.equal(inline.length, 1);
+  const hash = createHash('sha256').update(inline[0][1]).digest('base64');
+  assert.equal(policy, `default-src 'none'; script-src 'self' file: 'sha256-${hash}'; style-src 'unsafe-inline'; img-src data:; `
+    + "base-uri 'none'; form-action 'none'");
+});
+
 test('no network: page and scripts hold no http URL, fetch, XMLHttpRequest or import()', () => {
   for (const name of ['index.html', 'core.js', 'xlsx-lite.js']) {
     const text = fs.readFileSync(path.join(root, name), 'utf8');
@@ -236,5 +308,4 @@ test('no network: page and scripts hold no http URL, fetch, XMLHttpRequest or im
       assert.doesNotMatch(text, banned, name);
     }
   }
-  assert.match(fs.readFileSync(path.join(root, 'index.html'), 'utf8'), /connect-src 'none'/);
 });

@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- O navegador bloqueia qualquer conexão desta página. É isso que garante o aviso do topo. -->
-<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; img-src data:; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'">
+<!-- Com esta regra, o navegador só roda os scripts locais e o script desta página, e bloqueia script, imagem e envio para fora.
+     Quem mudar o script do fim da página precisa trocar o sha256. O teste "policy" confere e mostra o valor novo. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: 'sha256-cghPSqd88dDuqaxrQRmpFs8naIfle/ww2oXcvt2U940='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <title>Calculadora de cubagem e paletes</title>
 <link rel="icon" href="data:,">
 <style>
@@ -277,6 +278,7 @@ MAL-A01;Mala de Bordo;57;38;25;28
       missing.length ? `${missingText}: ${missing.join(', ')}` : '',
       result.badQuantityLines.length ? `Quantidade vazia, zero ou com texto, fora da conta. Linhas: ${lineList(result.badQuantityLines)}` : '',
       result.noSkuLines.length ? `Pedido sem SKU, fora da conta. Linhas: ${lineList(result.noSkuLines)}` : '',
+      result.tinySizes.length ? `Medida menor que 1 cm. Confira se a tabela está em centímetros: ${result.tinySizes.join(', ')}` : '',
       result.blankStatusLines.length ? `Pedido sem status, dentro da conta. Confira se não foi cancelado. Linhas: ${lineList(result.blankStatusLines)}` : '',
     ].filter(Boolean);
     if (!items.length) return null;
@@ -376,7 +378,13 @@ MAL-A01;Mala de Bordo;57;38;25;28
     if (orders && sizes) renderResult();
     else if (orders) $('hint').textContent = 'Falta a tabela de medidas. O modelo está em exemplos/tabela-medidas.csv.';
     else if (sizes) $('hint').textContent = 'Falta a planilha de pedidos.';
-    else $('hint').replaceChildren('Ainda não tem os arquivos? ', el('a', { href: '#demo', textContent: 'Veja com dados de exemplo' }), '.');
+    else {
+      const openDemo = (event) => {
+        event.preventDefault(); // o endereço pode já terminar em #demo, e aí o link não faria nada
+        loadDemo();
+      };
+      $('hint').replaceChildren('Ainda não tem os arquivos? ', el('a', { href: '#demo', textContent: 'Veja com dados de exemplo', onclick: openDemo }), '.');
+    }
   }
 
   // -------------------------------------------------------------- eventos

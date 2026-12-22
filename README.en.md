@@ -23,7 +23,7 @@ It is for people who pack and ship their own orders and do not program.
 
 ## What you need
 
-- An up-to-date browser: Chrome, Edge, Firefox or Safari.
+- An up-to-date browser. I tested it in Chrome, on Windows. Other current browsers should work, but they were not tested.
 - The order export, as `.xlsx` or `.csv`.
 - Your own size table, as `.xlsx` or `.csv`. The model is in `exemplos/tabela-medidas.csv`.
 
@@ -31,7 +31,8 @@ It is for people who pack and ship their own orders and do not program.
 
 1. At the top of this page, click **Code** and then **Download ZIP**.
 2. Extract the whole ZIP to a folder. On Windows: right-click the file, **Extract All**.
-3. Open the folder and double-click `index.html`.
+3. Open the folder that appears. Inside it there is another folder, `calculadora-cubagem-paletes-main`. Open that one too.
+4. Double-click `index.html`. Windows can hide the `.html` ending: then the file shows only as `index`, with the browser icon.
 
 The page opens in the browser with two boxes for files. If a message says that files are missing, the ZIP was not fully extracted.
 
@@ -48,6 +49,8 @@ The page opens in the browser with two boxes for files. If a message says that f
 | SKU | The same code that the listing has |
 | Comprimento, Largura, Altura | Length, width and height of the box of one unit, in centimetres |
 | Unidades por palete | How many units fit on one pallet. It can stay empty |
+
+Keep the column names. If you save with a comma between the columns, a number such as 34,5 needs quotes. In `.xlsx` or in a CSV with semicolons, it does not. A row with extra cells stops the page. A size under 1 cm gives a warning, because the table may be in metres.
 
 **Last, use your own orders.**
 
@@ -67,9 +70,11 @@ The page opens in the browser with two boxes for files. If a message says that f
 | Shopee, order export | `Número de referência SKU` | `Quantidade` | `Status do pedido` |
 | Any other | `SKU` | `Quantidade` | `Status` |
 
+The names must be these. Only case, accents and outer spaces do not count. In the Mercado Livre file, `Estado` and `Unidades` count only before the `SKU` column, because after it `Estado` is the buyer's state.
+
 For Shopee, when the variation SKU is empty, the page uses `Nº de referência do SKU principal`.
 
-The header can be below title lines, down to line 30. If one of the three columns is missing, the page stops, names it and shows the headers that it read.
+The header can be below title lines, down to line 30. If one of the three columns is missing or has a new name, the page stops, names it and shows the headers that it read. A similar column, such as `Status da Devolução / Reembolso`, never takes its place.
 
 ## What it does not do
 
@@ -88,7 +93,7 @@ Pallets of a SKU: units ÷ units per pallet. With 100 units and 40 per pallet, t
 
 An order is cancelled when its status contains `cancel`, as in "Cancelado" or "Venda cancelada pelo comprador".
 
-The page loads only the files in this folder, and it has a rule that tells the browser to block connections. You can turn off the internet and use it the same way.
+The page loads only the files in this folder. It has no code that sends data, and a rule in `index.html` tells the browser to block outside scripts, images and sending. You can turn off the internet and use it the same way.
 
 For programmers: `node --test` runs the tests. I tested it with Node 24. `python exemplos/gerar_exemplo.py` makes the sample files again.
 
