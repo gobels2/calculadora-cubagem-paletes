@@ -1,0 +1,61 @@
+﻿ID do pedido;Status do pedido;Número de referência SKU;Nome do Produto;Quantidade
+EX-0001;Concluído;CAD-A01;Cadeira Modelo A;5
+EX-0002;Enviado;CRI-A01;Criado-mudo Modelo A;1
+EX-0003;Concluído;COL-S01;Colchonete Solteiro;3
+EX-0004;A Enviar;VAR-A01;Varal de Chão;10
+EX-0005;Enviado;MES-A01;Mesa Dobrável Modelo A;9
+EX-0006;Enviado;CXO-P01;Caixa Organizadora Pequena;6
+EX-0007;Concluído;CXO-G01;Caixa Organizadora Grande;5
+EX-0008;A Enviar;PUF-A01;Pufe Redondo;8
+EX-0009;Cancelado;LUM-B01;Luminária de Piso;8
+EX-0010;A Enviar;TAP-A01;Tapete Sala Enrolado;8
+EX-0011;Enviado;MAL-A01;Mala de Bordo;9
+EX-0012;A Enviar;CXO-G01;Caixa Organizadora Grande;1
+EX-0013;Enviado;MES-B01;Mesa Lateral Modelo B;6
+EX-0014;Enviado;PUF-A01;Pufe Redondo;2
+EX-0015;Enviado;VAR-A01;Varal de Chão;12
+EX-0016;A Enviar;ESP-A01;Espelho Redondo;9
+EX-0017;Enviado;CXO-G01;Caixa Organizadora Grande;8
+EX-0018;Concluído;LIX-A01;Lixeira 30 Litros;7
+EX-0019;A Enviar;PAN-A01;Jogo de Panelas;8
+EX-0020;Concluído;TAP-A01;Tapete Sala Enrolado;11
+EX-0021;Enviado;MES-B01;Mesa Lateral Modelo B;8
+EX-0022;Enviado;LIX-A01;Lixeira 30 Litros;2
+EX-0023;Cancelado;LUM-B01;Luminária de Piso;4
+EX-0024;A Enviar;BAN-A01;Banqueta Modelo A;7
+EX-0025;Concluído;CAB-A01;Cabideiro de Parede;8
+EX-0026;Concluído;MAL-A01;Mala de Bordo;2
+EX-0027;Concluído;ESP-A01;Espelho Redondo;8
+EX-0028;A Enviar;CAD-A01;Cadeira Modelo A;9
+EX-0029;Concluído;MES-A01;Mesa Dobrável Modelo A;10
+EX-0030;Concluído;TAP-A01;Tapete Sala Enrolado;4
+EX-0031;Concluído;LIX-A01;Lixeira 30 Litros;10
+EX-0032;Concluído;ESP-A01;Espelho Redondo;9
+EX-0033;Enviado;MES-B01;Mesa Lateral Modelo B;11
+EX-0034;A Enviar;CAB-A01;Cabideiro de Parede;6
+EX-0035;Concluído;ESP-A01;Espelho Redondo;1
+EX-0036;Enviado;MES-B01;Mesa Lateral Modelo B;11
+EX-0037;A Enviar;MES-A01;Mesa Dobrável Modelo A;10
+EX-0038;Cancelado;VEN-A01;Ventilador de Mesa;8
+EX-0039;A Enviar;COL-S01;Colchonete Solteiro;12
+EX-0040;Concluído;LUM-A01;Luminária de Mesa;9
+EX-0041;Concluído;PAN-A01;Jogo de Panelas;8
+EX-0042;A Enviar;VEN-A01;Ventilador de Mesa;3
+EX-0043;A Enviar;LUM-A01;Luminária de Mesa;12
+EX-0044;A Enviar;CAB-A01;Cabideiro de Parede;5
+EX-0045;Concluído;EST-A01;Estante 5 Prateleiras;7
+EX-0046;A Enviar;LUM-A01;Luminária de Mesa;3
+EX-0047;Concluído;MES-A01;Mesa Dobrável Modelo A;10
+EX-0048;Enviado;CRI-A01;Criado-mudo Modelo A;9
+EX-0049;Enviado;CXO-G01;Caixa Organizadora Grande;7
+EX-0050;Concluído;COL-S01;Colchonete Solteiro;9
+EX-0051;Cancelado;CAD-B01;Cadeira Modelo B;4
+EX-0052;Enviado;MAL-A01;Mala de Bordo;1
+EX-0053;Concluído;VAR-A01;Varal de Chão;7
+EX-0054;Concluído;CAB-A01;Cabideiro de Parede;1
+EX-0055;Enviado;CAD-A01;Cadeira Modelo A;11
+EX-0056;Enviado;MES-B01;Mesa Lateral Modelo B;1
+EX-0057;Concluído;CXO-P01;Caixa Organizadora Pequena;9
+EX-0058;Enviado;MAL-A01;Mala de Bordo;6
+EX-0059;A Enviar;ESP-A01;Espelho Redondo;5
+EX-0060;Enviado;VEN-A01;Ventilador de Mesa;6

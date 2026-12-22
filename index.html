@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- O navegador bloqueia qualquer conexão desta página. É isso que garante o aviso do topo. -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; img-src data:; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'">
+<title>Calculadora de cubagem e paletes</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  --ink: #14181d; --paper: #f3efe6; --card: #fffdf8; --line: #d9d2c3; --muted: #55606b;
+  --amber: #ffc457; --amber-soft: #fff1d2; --red: #a3231a; --red-soft: #fdeae6; --green: #1f6b41;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.45 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
+main { max-width: 1120px; margin: 0 auto; padding: 24px 24px 48px; display: grid; gap: 18px; }
+[hidden] { display: none !important; }
+h1, h2, p { margin: 0; }
+:focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; }
+h1 { font-size: 28px; line-height: 1.15; letter-spacing: -.01em; }
+.private { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border: 2px solid var(--green); border-radius: 8px; background: var(--card); color: var(--green); font-weight: 600; font-size: 15px; }
+.private svg { width: 18px; height: 18px; flex: none; }
+
+.inputs { display: grid; grid-template-columns: 3fr 2fr; gap: 16px; }
+.drop { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 4px; min-height: 150px; padding: 18px 20px; border: 3px dashed var(--ink); border-radius: 14px; background: var(--card); cursor: pointer; }
+.drop:hover, .drop.over { background: var(--amber-soft); }
+.drop.over { border-style: solid; }
+.drop:focus-within { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+.drop.loaded { border-style: solid; }
+.drop input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.drop h2 { font-size: 20px; line-height: 1.25; }
+.drop p { color: var(--muted); font-size: 14px; }
+.drop .file { color: var(--green); font-weight: 600; overflow-wrap: anywhere; }
+
+.error { padding: 14px 18px; border: 3px solid var(--red); border-radius: 12px; background: var(--red-soft); color: var(--red); font-weight: 600; overflow-wrap: anywhere; }
+.hint { color: var(--muted); }
+.hint a { color: var(--ink); font-weight: 600; }
+
+.tabs { display: flex; gap: 8px; border-bottom: 3px solid var(--ink); padding-left: 12px; }
+button { font: inherit; font-weight: 600; color: var(--ink); cursor: pointer; }
+.tabs button { padding: 8px 22px; border: 3px solid var(--ink); border-bottom: 0; border-radius: 12px 12px 0 0; background: var(--card); }
+.tabs button[aria-selected="true"] { background: var(--amber); }
+
+.panel { display: grid; gap: 14px; padding-top: 16px; }
+.summary { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
+.total { font-size: 60px; font-weight: 700; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.total small { font-size: 26px; letter-spacing: 0; }
+.facts { margin-top: 6px; color: var(--muted); font-size: 15px; }
+.tag { display: inline-block; margin-bottom: 6px; padding: 1px 10px; border-radius: 6px; background: var(--ink); color: var(--card); font-size: 13px; font-weight: 600; }
+.download { padding: 10px 18px; border: 3px solid var(--ink); border-radius: 10px; background: var(--amber); }
+.download:hover { background: #ffd57f; }
+
+.missing { padding: 12px 16px; border: 2px solid var(--red); border-radius: 10px; background: var(--red-soft); color: var(--red); display: grid; gap: 4px; }
+.missing ul { margin: 0; padding-left: 20px; }
+.missing li { overflow-wrap: anywhere; }
+
+.tablebox { overflow-x: auto; border: 2px solid var(--ink); border-radius: 12px; background: var(--card); }
+table { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+th, td { padding: 7px 16px; text-align: right; white-space: nowrap; border-top: 1px solid var(--line); }
+th:first-child, td:first-child { text-align: left; }
+thead th { border-top: 0; font-size: 14px; color: var(--muted); }
+tr.nosize td { background: var(--red-soft); color: var(--red); }
+tfoot td { border-top: 2px solid var(--ink); font-weight: 700; }
+.rule { color: var(--muted); font-size: 14px; }
+
+@media (max-width: 720px) {
+  main { padding: 16px 14px 32px; }
+  .inputs { grid-template-columns: 1fr; }
+  .total { font-size: 44px; }
+  th, td { padding: 7px 10px; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Calculadora de cubagem e paletes</h1>
+    <p class="private">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+      O arquivo não sai do seu computador. Esta página não usa a internet.
+    </p>
+  </header>
+
+  <div class="inputs">
+    <label class="drop" id="drop-orders">
+      <h2>1. Solte aqui a planilha de pedidos</h2>
+      <p>Ou clique para escolher. Aceita .xlsx e .csv do Mercado Livre e da Shopee.</p>
+      <p class="file" id="orders-file" hidden></p>
+      <p id="orders-columns" hidden></p>
+      <input type="file" id="orders-input" accept=".xlsx,.csv">
+    </label>
+    <label class="drop" id="drop-sizes">
+      <h2>2. Solte aqui a sua tabela de medidas</h2>
+      <p>Colunas: SKU, Comprimento, Largura, Altura (em cm) e Unidades por palete.</p>
+      <p class="file" id="sizes-file" hidden></p>
+      <input type="file" id="sizes-input" accept=".xlsx,.csv">
+    </label>
+  </div>
+
+  <p class="error" id="error" role="alert" hidden></p>
+  <noscript><p class="error">Esta página precisa de JavaScript. Ative o JavaScript no navegador e abra de novo.</p></noscript>
+  <p class="hint" id="hint"></p>
+
+  <section id="result" hidden>
+    <div class="tabs" role="tablist" aria-label="Resultado">
+      <button type="button" role="tab" id="tab-cubagem" aria-controls="panel-cubagem" aria-selected="true">Cubagem</button>
+      <button type="button" role="tab" id="tab-paletes" aria-controls="panel-paletes" aria-selected="false" tabindex="-1">Paletes</button>
+    </div>
+    <div class="panel" role="tabpanel" id="panel-cubagem" aria-labelledby="tab-cubagem"></div>
+    <div class="panel" role="tabpanel" id="panel-paletes" aria-labelledby="tab-paletes" hidden></div>
+  </section>
+</main>
+
+<!-- Dados inventados. exemplos/gerar_exemplo.py escreve estes dois blocos. -->
+<script type="text/plain" id="demo-pedidos">
+ID do pedido;Status do pedido;Número de referência SKU;Nome do Produto;Quantidade
+EX-0001;Concluído;CAD-A01;Cadeira Modelo A;5
+EX-0002;Enviado;CRI-A01;Criado-mudo Modelo A;1
+EX-0003;Concluído;COL-S01;Colchonete Solteiro;3
+EX-0004;A Enviar;VAR-A01;Varal de Chão;10
+EX-0005;Enviado;MES-A01;Mesa Dobrável Modelo A;9
+EX-0006;Enviado;CXO-P01;Caixa Organizadora Pequena;6
+EX-0007;Concluído;CXO-G01;Caixa Organizadora Grande;5
+EX-0008;A Enviar;PUF-A01;Pufe Redondo;8
+EX-0009;Cancelado;LUM-B01;Luminária de Piso;8
+EX-0010;A Enviar;TAP-A01;Tapete Sala Enrolado;8
+EX-0011;Enviado;MAL-A01;Mala de Bordo;9
+EX-0012;A Enviar;CXO-G01;Caixa Organizadora Grande;1
+EX-0013;Enviado;MES-B01;Mesa Lateral Modelo B;6
+EX-0014;Enviado;PUF-A01;Pufe Redondo;2
+EX-0015;Enviado;VAR-A01;Varal de Chão;12
+EX-0016;A Enviar;ESP-A01;Espelho Redondo;9
+EX-0017;Enviado;CXO-G01;Caixa Organizadora Grande;8
+EX-0018;Concluído;LIX-A01;Lixeira 30 Litros;7
+EX-0019;A Enviar;PAN-A01;Jogo de Panelas;8
+EX-0020;Concluído;TAP-A01;Tapete Sala Enrolado;11
+EX-0021;Enviado;MES-B01;Mesa Lateral Modelo B;8
+EX-0022;Enviado;LIX-A01;Lixeira 30 Litros;2
+EX-0023;Cancelado;LUM-B01;Luminária de Piso;4
+EX-0024;A Enviar;BAN-A01;Banqueta Modelo A;7
+EX-0025;Concluído;CAB-A01;Cabideiro de Parede;8
+EX-0026;Concluído;MAL-A01;Mala de Bordo;2
+EX-0027;Concluído;ESP-A01;Espelho Redondo;8
+EX-0028;A Enviar;CAD-A01;Cadeira Modelo A;9
+EX-0029;Concluído;MES-A01;Mesa Dobrável Modelo A;10
+EX-0030;Concluído;TAP-A01;Tapete Sala Enrolado;4
+EX-0031;Concluído;LIX-A01;Lixeira 30 Litros;10
+EX-0032;Concluído;ESP-A01;Espelho Redondo;9
+EX-0033;Enviado;MES-B01;Mesa Lateral Modelo B;11
+EX-0034;A Enviar;CAB-A01;Cabideiro de Parede;6
+EX-0035;Concluído;ESP-A01;Espelho Redondo;1
+EX-0036;Enviado;MES-B01;Mesa Lateral Modelo B;11
+EX-0037;A Enviar;MES-A01;Mesa Dobrável Modelo A;10
+EX-0038;Cancelado;VEN-A01;Ventilador de Mesa;8
+EX-0039;A Enviar;COL-S01;Colchonete Solteiro;12
+EX-0040;Concluído;LUM-A01;Luminária de Mesa;9
+EX-0041;Concluído;PAN-A01;Jogo de Panelas;8
+EX-0042;A Enviar;VEN-A01;Ventilador de Mesa;3
+EX-0043;A Enviar;LUM-A01;Luminária de Mesa;12
+EX-0044;A Enviar;CAB-A01;Cabideiro de Parede;5
+EX-0045;Concluído;EST-A01;Estante 5 Prateleiras;7
+EX-0046;A Enviar;LUM-A01;Luminária de Mesa;3
+EX-0047;Concluído;MES-A01;Mesa Dobrável Modelo A;10
+EX-0048;Enviado;CRI-A01;Criado-mudo Modelo A;9
+EX-0049;Enviado;CXO-G01;Caixa Organizadora Grande;7
+EX-0050;Concluído;COL-S01;Colchonete Solteiro;9
+EX-0051;Cancelado;CAD-B01;Cadeira Modelo B;4
+EX-0052;Enviado;MAL-A01;Mala de Bordo;1
+EX-0053;Concluído;VAR-A01;Varal de Chão;7
+EX-0054;Concluído;CAB-A01;Cabideiro de Parede;1
+EX-0055;Enviado;CAD-A01;Cadeira Modelo A;11
+EX-0056;Enviado;MES-B01;Mesa Lateral Modelo B;1
+EX-0057;Concluído;CXO-P01;Caixa Organizadora Pequena;9
+EX-0058;Enviado;MAL-A01;Mala de Bordo;6
+EX-0059;A Enviar;ESP-A01;Espelho Redondo;5
+EX-0060;Enviado;VEN-A01;Ventilador de Mesa;6
+</script>
+<script type="text/plain" id="demo-medidas">
+SKU;Produto;Comprimento;Largura;Altura;Unidades por palete
+CAD-A01;Cadeira Modelo A;62;58;34,5;14
+CAD-B01;Cadeira Modelo B;66;60;38;10
+MES-A01;Mesa Dobrável Modelo A;92;62;7,5;24
+MES-B01;Mesa Lateral Modelo B;48;48;12;40
+BAN-A01;Banqueta Modelo A;45;45;40;18
+EST-A01;Estante 5 Prateleiras;94;34;14;30
+CRI-A01;Criado-mudo Modelo A;52;42;16;32
+LUM-A01;Luminária de Mesa;24;24;42;72
+LUM-B01;Luminária de Piso;38;32;28;48
+CXO-P01;Caixa Organizadora Pequena;36;26;20;96
+CXO-G01;Caixa Organizadora Grande;60;42;36;20
+TAP-A01;Tapete Sala Enrolado;152;18;18;36
+COL-S01;Colchonete Solteiro;90;36;36;12
+PAN-A01;Jogo de Panelas;56;32;30;36
+VAR-A01;Varal de Chão;108;58;6;40
+LIX-A01;Lixeira 30 Litros;34;34;52;24
+CAB-A01;Cabideiro de Parede;82;14;8;120
+ESP-A01;Espelho Redondo;66;66;8;
+VEN-A01;Ventilador de Mesa;44;42;22;45
+MAL-A01;Mala de Bordo;57;38;25;28
+</script>
+
+<script src="core.js"></script>
+<script src="xlsx-lite.js"></script>
+<script>
+'use strict';
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const state = { orders: null, sizes: null, demo: false };
+
+  // -------------------------------------------------------------- apoio
+
+  function el(tag, props = {}, ...children) {
+    const node = Object.assign(document.createElement(tag), props);
+    node.append(...children.filter((child) => child !== null));
+    return node;
+  }
+  const decimal = (n, digits) => n.toLocaleString('pt-BR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const integer = (n) => n.toLocaleString('pt-BR');
+  const count = (n, one, many) => `${integer(n)} ${n === 1 ? one : many}`;
+
+  function show(id, text) {
+    $(id).textContent = text;
+    $(id).hidden = !text;
+  }
+  function lineList(lines) {
+    const first = lines.slice(0, 15).join(', ');
+    return lines.length > 15 ? `${first} e mais ${lines.length - 15}` : first;
+  }
+
+  // -------------------------------------------------------------- leitura
+
+  async function readRows(file) {
+    const buffer = await file.arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    return Cubagem.fileKind(bytes) === 'xlsx' ? XlsxLite.read(buffer) : Cubagem.parseCsv(Cubagem.decodeText(bytes));
+  }
+
+  function openOrders(name, rows) {
+    const columns = Cubagem.findColumns(rows);
+    Cubagem.cubage(rows, columns, new Map()); // para aqui se não há pedido
+    return { name, rows, columns };
+  }
+  const openSizes = (name, rows) => ({ name, table: Cubagem.parseSizeTable(rows) });
+
+  async function load(kind, files) {
+    if (state.demo) Object.assign(state, { orders: null, sizes: null, demo: false }); // não mistura exemplo com dado real
+    state[kind] = null; // um erro nunca deixa o resultado antigo na tela
+    let message = '';
+    try {
+      if (files.length !== 1) throw new Error('Solte um arquivo de cada vez.');
+      const rows = await readRows(files[0]);
+      state[kind] = kind === 'orders' ? openOrders(files[0].name, rows) : openSizes(files[0].name, rows);
+    } catch (error) {
+      message = `${files[0]?.name ?? 'Arquivo'}: ${error.message}`;
+    }
+    render();
+    show('error', message);
+  }
+
+  function loadDemo() {
+    const rowsOf = (id) => Cubagem.parseCsv($(id).textContent.replace(/^\n/, ''));
+    state.orders = openOrders('pedidos-exemplo.csv', rowsOf('demo-pedidos'));
+    state.sizes = openSizes('tabela-medidas.csv', rowsOf('demo-medidas'));
+    state.demo = true;
+    render();
+    show('error', '');
+  }
+
+  // -------------------------------------------------------------- resultado
+
+  function warnings(result, missing, missingText) {
+    const items = [
+      missing.length ? `${missingText}: ${missing.join(', ')}` : '',
+      result.badQuantityLines.length ? `Quantidade vazia, zero ou com texto, fora da conta. Linhas: ${lineList(result.badQuantityLines)}` : '',
+      result.noSkuLines.length ? `Pedido sem SKU, fora da conta. Linhas: ${lineList(result.noSkuLines)}` : '',
+      result.blankStatusLines.length ? `Pedido sem status, dentro da conta. Confira se não foi cancelado. Linhas: ${lineList(result.blankStatusLines)}` : '',
+    ].filter(Boolean);
+    if (!items.length) return null;
+    return el('div', { className: 'missing' }, el('strong', { textContent: 'Confira antes de usar o total' }),
+      el('ul', {}, ...items.map((textContent) => el('li', { textContent }))));
+  }
+
+  function download(name, rows) {
+    const link = el('a', { href: URL.createObjectURL(new Blob([Cubagem.toCsv(rows)], { type: 'text/csv' })), download: name });
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+
+  function fillPanel(id, { total, unit, facts, warning, head, rows, foot, rule, csvName, csvRows }) {
+    const line = (tag, cells) => cells.map((textContent) => el(tag, { textContent }));
+    $(id).replaceChildren(...[
+      el('div', { className: 'summary' },
+        el('div', {},
+          state.demo ? el('span', { className: 'tag', textContent: 'Dados de exemplo' }) : null,
+          el('div', { className: 'total' }, total, el('small', { textContent: ` ${unit}` })),
+          el('p', { className: 'facts', textContent: facts })),
+        el('button', { type: 'button', className: 'download', textContent: 'Baixar resultado em CSV', onclick: () => download(csvName, csvRows) })),
+      warning,
+      el('div', { className: 'tablebox' }, el('table', {},
+        el('thead', {}, el('tr', {}, ...line('th', head))),
+        el('tbody', {}, ...rows.map(({ cells, missing }) => el('tr', { className: missing ? 'nosize' : '' }, ...line('td', cells)))),
+        el('tfoot', {}, el('tr', {}, ...line('td', foot))))),
+      el('p', { className: 'rule', textContent: rule }),
+    ].filter(Boolean));
+  }
+
+  /** Primeiro os que faltam, depois do maior para o menor. */
+  const sorted = (items, key) => [...items].sort((a, b) => (b[key] ?? Infinity) - (a[key] ?? Infinity) || a.sku.localeCompare(b.sku));
+
+  function renderResult() {
+    const { rows, columns } = state.orders;
+    const sizes = state.sizes.table;
+    const volume = Cubagem.cubage(rows, columns, sizes);
+    const load = Cubagem.pallets(volume.perSku, sizes);
+    const units = volume.perSku.reduce((sum, item) => sum + item.units, 0);
+    const facts = `${count(units, 'unidade', 'unidades')} de ${count(volume.perSku.length, 'SKU', 'SKUs')}. `
+      + `${count(volume.skippedCancelled, 'linha cancelada', 'linhas canceladas')} fora da conta.`;
+
+    const volumeHead = ['SKU', 'Medidas (cm)', 'Unidades', 'm³ por unidade', 'm³ total'];
+    const volumeItems = sorted(volume.perSku, 'm3').map((item) => {
+      const size = sizes.get(item.sku);
+      const each = Cubagem.unitVolume(size);
+      return { ...item, each, box: each === null ? 'sem medida' : [size.c, size.l, size.a].map((n) => n.toLocaleString('pt-BR')).join(' × ') };
+    });
+    fillPanel('panel-cubagem', {
+      total: decimal(volume.totalM3, 3), unit: 'm³', facts,
+      warning: warnings(volume, volume.missing, 'SKU sem medida, fora do total'),
+      head: volumeHead,
+      rows: volumeItems.map((i) => ({
+        missing: i.m3 === null,
+        cells: [i.sku, i.box, integer(i.units), i.each === null ? '' : decimal(i.each, 4), i.m3 === null ? '' : decimal(i.m3, 3)],
+      })),
+      foot: ['Total', '', integer(units), '', decimal(volume.totalM3, 3)],
+      rule: 'Conta: comprimento × largura × altura em cm ÷ 1.000.000 × unidades.',
+      csvName: 'cubagem.csv',
+      csvRows: [volumeHead, ...volumeItems.map((i) => [i.sku, i.box, i.units, i.each, i.m3]), ['Total', '', units, '', volume.totalM3]],
+    });
+
+    const palletHead = ['SKU', 'Unidades', 'Unidades por palete', 'Paletes'];
+    const palletItems = sorted(load.perSku, 'pallets').map((item) => ({ ...item, each: item.pallets === null ? 'não informado' : sizes.get(item.sku).porPalete }));
+    fillPanel('panel-paletes', {
+      total: decimal(load.total, 2), unit: 'paletes', facts,
+      warning: warnings(volume, load.missing, 'SKU sem unidades por palete, fora do total'),
+      head: palletHead,
+      rows: palletItems.map((i) => ({
+        missing: i.pallets === null,
+        cells: [i.sku, integer(i.units), i.each.toLocaleString('pt-BR'), i.pallets === null ? '' : decimal(i.pallets, 2)],
+      })),
+      foot: ['Total', integer(units), '', decimal(load.total, 2)],
+      rule: 'Conta: unidades ÷ unidades por palete. O total soma as frações: 0,50 é meio palete.',
+      csvName: 'paletes.csv',
+      csvRows: [palletHead, ...palletItems.map((i) => [i.sku, i.units, i.each, i.pallets]), ['Total', units, '', load.total]],
+    });
+  }
+
+  function render() {
+    const { orders, sizes } = state;
+    show('orders-file', orders ? orders.name : '');
+    if (orders) {
+      const header = orders.rows[orders.columns.headerRow];
+      const { sku, qty, status } = orders.columns;
+      show('orders-columns', `Li as colunas "${header[sku].trim()}", "${header[qty].trim()}" e "${header[status].trim()}".`);
+    } else {
+      show('orders-columns', '');
+    }
+    show('sizes-file', sizes ? `${sizes.name}: ${count(sizes.table.size, 'produto', 'produtos')}` : '');
+    $('drop-orders').classList.toggle('loaded', Boolean(orders));
+    $('drop-sizes').classList.toggle('loaded', Boolean(sizes));
+
+    $('result').hidden = !(orders && sizes);
+    $('hint').hidden = Boolean(orders && sizes);
+    if (orders && sizes) renderResult();
+    else if (orders) $('hint').textContent = 'Falta a tabela de medidas. O modelo está em exemplos/tabela-medidas.csv.';
+    else if (sizes) $('hint').textContent = 'Falta a planilha de pedidos.';
+    else $('hint').replaceChildren('Ainda não tem os arquivos? ', el('a', { href: '#demo', textContent: 'Veja com dados de exemplo' }), '.');
+  }
+
+  // -------------------------------------------------------------- eventos
+
+  function selectTab(tab) {
+    for (const other of document.querySelectorAll('[role="tab"]')) {
+      const selected = other === tab;
+      other.setAttribute('aria-selected', selected);
+      other.tabIndex = selected ? 0 : -1;
+      $(other.getAttribute('aria-controls')).hidden = !selected;
+    }
+  }
+
+  function start() {
+    if (typeof Cubagem === 'undefined' || typeof XlsxLite === 'undefined') {
+      show('error', 'Faltam arquivos ao lado desta página. Extraia o ZIP inteiro para uma pasta e abra o index.html de lá.');
+      $('orders-input').disabled = true;
+      $('sizes-input').disabled = true;
+      return;
+    }
+    for (const kind of ['orders', 'sizes']) {
+      const zone = $(`drop-${kind}`);
+      const input = $(`${kind}-input`);
+      input.addEventListener('change', () => {
+        const files = [...input.files];
+        input.value = ''; // permite escolher o mesmo arquivo de novo
+        if (files.length) load(kind, files);
+      });
+      for (const type of ['dragenter', 'dragover']) zone.addEventListener(type, () => zone.classList.add('over'));
+      for (const type of ['dragleave', 'drop']) zone.addEventListener(type, () => zone.classList.remove('over'));
+      zone.addEventListener('drop', (event) => {
+        event.preventDefault();
+        load(kind, [...event.dataTransfer.files]);
+      });
+    }
+    // Sem isto, um arquivo solto fora dos quadros abre no lugar da página.
+    window.addEventListener('dragover', (event) => event.preventDefault());
+    window.addEventListener('drop', (event) => {
+      if (!event.defaultPrevented) show('error', 'Solte o arquivo dentro de um dos dois quadros.');
+      event.preventDefault();
+    });
+
+    const tabs = [...document.querySelectorAll('[role="tab"]')];
+    tabs.forEach((tab, i) => {
+      tab.addEventListener('click', () => selectTab(tab));
+      tab.addEventListener('keydown', (event) => {
+        if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+        const next = tabs[(i + 1) % tabs.length];
+        selectTab(next);
+        next.focus();
+      });
+    });
+
+    const openHash = () => { if (location.hash === '#demo') loadDemo(); };
+    window.addEventListener('hashchange', openHash);
+    render();
+    openHash();
+  }
+  start();
+})();
+</script>
+</body>
+</html>

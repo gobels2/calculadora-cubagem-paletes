@@ -1,0 +1,21 @@
+﻿SKU;Produto;Comprimento;Largura;Altura;Unidades por palete
+CAD-A01;Cadeira Modelo A;62;58;34,5;14
+CAD-B01;Cadeira Modelo B;66;60;38;10
+MES-A01;Mesa Dobrável Modelo A;92;62;7,5;24
+MES-B01;Mesa Lateral Modelo B;48;48;12;40
+BAN-A01;Banqueta Modelo A;45;45;40;18
+EST-A01;Estante 5 Prateleiras;94;34;14;30
+CRI-A01;Criado-mudo Modelo A;52;42;16;32
+LUM-A01;Luminária de Mesa;24;24;42;72
+LUM-B01;Luminária de Piso;38;32;28;48
+CXO-P01;Caixa Organizadora Pequena;36;26;20;96
+CXO-G01;Caixa Organizadora Grande;60;42;36;20
+TAP-A01;Tapete Sala Enrolado;152;18;18;36
+COL-S01;Colchonete Solteiro;90;36;36;12
+PAN-A01;Jogo de Panelas;56;32;30;36
+VAR-A01;Varal de Chão;108;58;6;40
+LIX-A01;Lixeira 30 Litros;34;34;52;24
+CAB-A01;Cabideiro de Parede;82;14;8;120
+ESP-A01;Espelho Redondo;66;66;8;
+VEN-A01;Ventilador de Mesa;44;42;22;45
+MAL-A01;Mala de Bordo;57;38;25;28
