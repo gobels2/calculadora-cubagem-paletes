@@ -102,7 +102,7 @@ For programmers: `node --test` runs the tests. I tested it with Node 24. `python
 
 MIT. See [LICENSE](LICENSE).
 
-The code uses no third-party library. It was built with Claude Code.
+The code uses no third-party library. This project is independent. It has no connection with Mercado Livre or Shopee.
 
 The Ohna name, mark and cover art are not part of the MIT licence.
 

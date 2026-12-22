@@ -102,7 +102,7 @@ Para quem programa: `node --test` roda os testes. Eu testei com o Node 24. `pyth
 
 MIT. Veja [LICENSE](LICENSE).
 
-O código não usa biblioteca de terceiros. Foi feito com Claude Code.
+O código não usa biblioteca de terceiros. Este projeto é independente. Ele não tem vínculo com o Mercado Livre nem com a Shopee.
 
 O nome Ohna, a marca e a arte da capa não fazem parte da licença MIT.
 
